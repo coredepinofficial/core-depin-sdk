@@ -42,48 +42,58 @@
         </table>
     </div>
 
-    <script>
-        const RPC_URL = "http://147.15.34.166:8545";
-        const REGISTRY_ADDR = "0xBAC2Fde3d6Ce8b695434683b3a17a281B65b60A9";
-        const ESCROW_ADDR = "0x5853d8a63c51b03fE41dFa6d234eC7314555DE8B";
+<script>
+    const RPC_NODES = ["http://127.0.0.1:8545", "http://147.15.34.166:8545"];
+    const REGISTRY_ADDR = "0xBAC2Fde3d6Ce8b695434683b3a17a281B65b60A9";
+    const ESCROW_ADDR = "0x5853d8a63c51b03fE41dFa6d234eC7314555DE8B";
 
-        async function updateDashboard() {
+    async function updateDashboard() {
+        let provider;
+        let success = false;
+
+        // Tenta cada nó da lista até um funcionar
+        for (let url of RPC_NODES) {
             try {
-                const provider = new ethers.providers.JsonRpcProvider(RPC_URL);
-                
-                // 1. Get Network Stats
-                const network = await provider.getNetwork();
-                const block = await provider.getBlockNumber();
-                const escrowBalance = await provider.getBalance(ESCROW_ADDR);
-
-                document.getElementById('chainId').innerText = network.chainId;
-                document.getElementById('latestBlock').innerText = block;
-                document.getElementById('tvl').innerText = ethers.utils.formatEther(escrowBalance) + " CORE";
-
-                // 2. Get Registered Nodes
-                const registryAbi = ["function getAllProviders() public view returns (address[])"];
-                const registryContract = new ethers.Contract(REGISTRY_ADDR, registryAbi, provider);
-                const nodes = await registryContract.getAllProviders();
-
-                const tableBody = document.getElementById('nodeTable');
-                tableBody.innerHTML = "";
-                
-                nodes.forEach(address => {
-                    const row = `<tr>
-                        <td>${address}</td>
-                        <td style="color: #00ff41;">ONLINE</td>
-                    </tr>`;
-                    tableBody.innerHTML += row;
-                });
-
-            } catch (error) {
-                console.error("Dashboard error:", error);
-                document.getElementById('latestBlock').innerText = "OFFLINE";
+                provider = new ethers.providers.JsonRpcProvider(url);
+                await provider.getBlockNumber(); // Teste de conexão
+                success = true;
+                console.log("Connected to:", url);
+                break; 
+            } catch (e) {
+                console.warn("Node failed:", url);
             }
         }
 
-        setInterval(updateDashboard, 5000);
-        updateDashboard();
-    </script>
+        if (!success) {
+            document.getElementById('latestBlock').innerText = "OFFLINE";
+            return;
+        }
+
+        try {
+            const network = await provider.getNetwork();
+            const block = await provider.getBlockNumber();
+            const escrowBalance = await provider.getBalance(ESCROW_ADDR);
+
+            document.getElementById('chainId').innerText = network.chainId;
+            document.getElementById('latestBlock').innerText = block;
+            document.getElementById('tvl').innerText = ethers.utils.formatEther(escrowBalance) + " CORE";
+
+            const registryAbi = ["function getAllProviders() public view returns (address[])"];
+            const registryContract = new ethers.Contract(REGISTRY_ADDR, registryAbi, provider);
+            const nodes = await registryContract.getAllProviders();
+
+            const tableBody = document.getElementById('nodeTable');
+            tableBody.innerHTML = "";
+            nodes.forEach(address => {
+                tableBody.innerHTML += `<tr><td>${address}</td><td style="color: #00ff41;">ONLINE</td></tr>`;
+            });
+        } catch (error) {
+            console.error("Data fetch error:", error);
+        }
+    }
+
+    setInterval(updateDashboard, 5000);
+    updateDashboard();
+</script>
 </body>
 </html>
